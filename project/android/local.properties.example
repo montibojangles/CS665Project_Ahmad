@@ -1,0 +1,5 @@
+# Copy to local.properties. Android Studio normally writes this for you on
+# first sync; it is machine-specific and must never be committed.
+# Backslashes must be doubled: this is a Java .properties file, where a
+# single backslash is an escape character.
+sdk.dir=C\:\\Users\\Ahmad\\AppData\\Local\\Android\\Sdk

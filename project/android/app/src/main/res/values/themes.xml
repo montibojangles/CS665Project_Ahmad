@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose draws the UI; this only needs to exist and be material-ish
+         so the activity window and splash look right before Compose starts. -->
+    <style name="Theme.Riftbound" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

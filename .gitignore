@@ -1,0 +1,36 @@
+# Local build output -- regenerate with scripts/build_sqlite.py
+# (unanchored on purpose: also covers project/android/app/build/)
+build/
+*.db
+*.db-journal
+
+# Riftcodex cache -- regenerate with scripts/fetch_cards.py
+# Anchored with a leading slash ON PURPOSE: a bare "data/" would also ignore
+# the Kotlin package project/android/app/src/main/java/com/ahmad/riftbound/data/
+/data/
+
+# IDE / Gradle (project/android/.gitignore covers these too)
+.idea/
+*.iml
+.vscode/
+.gradle/
+.kotlin/
+local.properties
+
+# Regeneration / benchmarking scripts -- kept locally, left out of the repo for now.
+# Not needed to run or test the app; build_sqlite.py + to_sqlite.py (the
+# database smoke test) stay tracked.
+/scripts/fetch_cards.py
+/scripts/gen_cards_sql.py
+/scripts/gen_demo_data.py
+/scripts/export_app_assets.py
+/scripts/bench_queries.py
+
+# Python
+__pycache__/
+*.pyc
+
+# Secrets and OS clutter
+.env
+Thumbs.db
+desktop.ini
