@@ -5,10 +5,11 @@
 - Asked for specific UI element implementations (buttons, pull downs, tabs)
     -I've never used kotlin before so i leaned heavily on claude for assistance on syntax
 - instructions on software layer integrations (connecting the various working parts)
-- Instructions on how to implement various restrictions on the database and on what layer it reccommends those restrictions should go
+- Instructions on how to implement various restrictions on the database and on what layer it recommends those restrictions should go
 - Pulling down a public database of cards using an API and formatting that data so that it is useable.
-    - card table columns are primarily based on what the AI pulled off the the public repo
+    - card table columns are primarily based on what the AI pulled off the public repo
 - reviewing/testing out my various table drafts
 - had it explain and help me walk through gradle to get the app started
 - after working draft, i asked it to create read me and project guide so that the handoff is easier.
-- helper scripts such as build_sqlite abd to_sqlite are fully generated and were created to help test schemas
+- helper scripts such as build_sqlite and to_sqlite are fully generated and were created to help test schemas
+    - other helper scripts were created to help generate test data but they are not included in final build
