@@ -3,32 +3,29 @@ package com.ahmad.riftbound.data
 import com.ahmad.riftbound.data.dao.CardLookup
 
 /**
- * Parses a pasted decklist, the way the online deck sites accept them.
+ * Parses a pasted decklist in the format the online deck sites emit.
  *
- * FORMAT -- only three markers are required:
+ * FORMAT a header on its own line, then quantity + name:
  *
- *     Legend: Rek'sai - Void Burrower
- *     Champion: Rek'Sai - Breacher
+ *     Legend:
+ *     1 Ambessa, Matriarch of War
  *
- *     3 Carrion Dredger
- *     1 Forbidding Waste
- *     6 Fury Rune
+ *     Champion:
+ *     1 Ambessa, Respected and Feared
+ *
+ *     MainDeck:
+ *     3 First Mate
+ *     3 Punch First
+ *
+ *     Battlefields:
+ *     1 Sunken Temple
+ *
+ *     Runes:
+ *     6 Body Rune
+ *     6 Order Rune
  *
  *     Sideboard:
- *     2 Thermo Beam
- *
- * Everything else is inferred from the catalogue. A Battlefield card goes
- * to the BATTLEFIELD zone and a Rune to RUNE because their card type says
- * so -- the person pasting does not have to label them.
- *
- * The three markers are needed because they are the things the catalogue
- * CANNOT tell us:
- *   - MAIN vs SIDEBOARD: both hold Units, Spells and Gear, so the card
- *     type does not distinguish them.
- *   - The legend and the chosen champion are COLUMNS on deck_versions, not
- *     rows in the card list, so they are not in the 39 cards at all. And
- *     49 of 95 characters have more than one Champion card, so "the
- *     champion" cannot be guessed either.
+ *     3 Ruin Runner
  */
 object DeckImport {
 
@@ -57,10 +54,24 @@ object DeckImport {
     private val QTY = Regex("""^\s*(?:(\d+)\s*[xX]?\s+)?(.+?)\s*$""")
     private val ZONE_FOR_TYPE = mapOf("Battlefield" to "BATTLEFIELD", "Rune" to "RUNE")
 
-    /**
-     * Catalogue names are not typed consistently -- the same character is
-     * "Rek'sai" on one card and "Rek'Sai" on another Matching on a normalised key makes the import tolerant of all 
-     */
+    private val SECTION = mapOf(
+        "legend" to "LEGEND",
+        "legends" to "LEGEND",
+        "champion" to "CHAMPION",
+        "champions" to "CHAMPION",
+        "main" to "MAIN",
+        "maindeck" to "MAIN",
+        "main deck" to "MAIN",
+        "deck" to "MAIN",
+        "battlefield" to "BATTLEFIELD",
+        "battlefields" to "BATTLEFIELD",
+        "rune" to "RUNE",
+        "runes" to "RUNE",
+        "sideboard" to "SIDEBOARD",
+        "side" to "SIDEBOARD",
+        "sb" to "SIDEBOARD",
+    )
+
     fun norm(s: String): String =
         s.lowercase().replace(",", " -").replace(Regex("[^a-z0-9]"), "")
 
@@ -76,66 +87,107 @@ object DeckImport {
         var champion: CardLookup? = null
         var section = "MAIN"
 
-        text.lineSequence().forEachIndexed { i, raw ->
-            val s = raw.trim()
-            if (s.isEmpty() || s.startsWith("//") || s.startsWith("#")) return@forEachIndexed
-            val low = s.lowercase()
-            val where = "line ${i + 1}"
-
+        fun takeLegend(name: String, where: String) {
+            val card = catalogue[norm(name)]
             when {
-                low.startsWith("legend:") -> {
-                    val name = s.substringAfter(':').trim()
-                    val card = catalogue[norm(name)]
-                    when {
-                        card == null -> errors += "$where: unknown card \"$name\"."
-                        !card.isLegend -> errors += "$where: \"${card.name}\" is not a Legend."
-                        legend != null -> errors += "$where: a deck has exactly one legend."
-                        else -> legend = card
-                    }
-                }
-                low.startsWith("champion:") -> {
-                    val name = s.substringAfter(':').trim()
-                    val card = catalogue[norm(name)]
-                    when {
-                        card == null -> errors += "$where: unknown card \"$name\"."
-                        !card.isChampion ->
-                            errors += "$where: \"${card.name}\" is not a Champion card."
-                        champion != null -> errors += "$where: only one chosen champion."
-                        else -> champion = card
-                    }
-                }
-                low.trimEnd(':') in setOf("sideboard", "side", "sb") -> section = "SIDEBOARD"
-                low.trimEnd(':') in setOf("main", "maindeck", "main deck", "deck",
-                    "battlefields", "battlefield", "runes", "rune") -> section = "MAIN"
-                else -> {
-                    val m = QTY.find(s)
-                    if (m == null) {
-                        errors += "$where: could not read \"$s\"."
-                        return@forEachIndexed
-                    }
-                    val qty = m.groupValues[1].toIntOrNull() ?: 1
-                    val name = m.groupValues[2]
-                    val card = catalogue[norm(name)]
-                    if (card == null) {
-                        errors += "$where: unknown card \"$name\"."
-                        return@forEachIndexed
-                    }
-                    if (qty < 1) {
-                        errors += "$where: quantity must be at least 1."
-                        return@forEachIndexed
-                    }
-                    val zone =
-                        if (section == "SIDEBOARD") "SIDEBOARD"
-                        else ZONE_FOR_TYPE[card.type] ?: "MAIN"
-                    lines += Line(zone, card.id, card.name, qty, domainsOf(card))
-                }
+                card == null -> errors += "$where: unknown card \"$name\"."
+                !card.isLegend -> errors += "$where: \"${card.name}\" is not a Legend."
+                legend != null -> errors += "$where: a deck has exactly one legend."
+                else -> legend = card
             }
         }
 
-        if (legend == null) errors += "No legend. Add a line like \"Legend: <card>\"."
-        if (champion == null) {
-            errors += "No chosen champion. Add a line like \"Champion: <card>\"."
+        fun takeChampion(name: String, where: String) {
+            val card = catalogue[norm(name)]
+            when {
+                card == null -> errors += "$where: unknown card \"$name\"."
+                !card.isChampion ->
+                    errors += "$where: \"${card.name}\" is not a Champion card."
+                champion != null -> errors += "$where: only one chosen champion."
+                else -> champion = card
+            }
         }
+
+        text.lineSequence().forEachIndexed { i, raw ->
+            val s = raw.trim()
+            if (s.isEmpty() || s.startsWith("//") || s.startsWith("#")) return@forEachIndexed
+            val where = "line ${i + 1}"
+            val low = s.lowercase()
+
+            // ---- a section header? ----------------------------------------
+            val colon = s.indexOf(':')
+            if (colon >= 0) {
+                val sec = SECTION[low.substring(0, colon).trim()]
+                if (sec != null) {
+                    val inline = s.substring(colon + 1).trim()
+                    if (inline.isEmpty()) {
+                        // Canonical form: the header opens a section and the
+                        // card is on the following line(s).
+                        section = sec
+                    } else when (sec) {
+                        // Legacy inline form. Consume the name and leave the
+                        // section alone: the lists written this way have no
+                        // MainDeck header, so the cards that follow are main
+                        // deck and must stay that way.
+                        "LEGEND" -> takeLegend(inline, where)
+                        "CHAMPION" -> takeChampion(inline, where)
+                        else -> section = sec
+                    }
+                    return@forEachIndexed
+                }
+            }
+
+            // ---- a quantity + name line -----------------------------------
+            val m = QTY.find(s)
+            if (m == null) {
+                errors += "$where: could not read \"$s\"."
+                return@forEachIndexed
+            }
+            val qty = m.groupValues[1].toIntOrNull() ?: 1
+            val name = m.groupValues[2]
+            if (qty < 1) {
+                errors += "$where: quantity must be at least 1."
+                return@forEachIndexed
+            }
+
+            // Under a Legend:/Champion: header the line names that card, not
+            // a deck slot. The sites write it with a quantity of 1.
+            if (section == "LEGEND" || section == "CHAMPION") {
+                if (qty != 1) {
+                    errors += "$where: a deck has exactly one " +
+                        if (section == "LEGEND") "legend." else "chosen champion."
+                    return@forEachIndexed
+                }
+                if (section == "LEGEND") takeLegend(name, where) else takeChampion(name, where)
+                return@forEachIndexed
+            }
+
+            val card = catalogue[norm(name)]
+            if (card == null) {
+                errors += "$where: unknown card \"$name\"."
+                return@forEachIndexed
+            }
+            val typeZone = ZONE_FOR_TYPE[card.type]
+
+            // An explicit Battlefields:/Runes: header is a claim about the
+            // card that its type can check. Saying so beats silently filing
+            // the card somewhere else and failing a zone total later.
+            if ((section == "BATTLEFIELD" || section == "RUNE") && typeZone != section) {
+                val under = if (section == "BATTLEFIELD") "Battlefields" else "Runes"
+                errors += "$where: \"${card.name}\" is a ${card.type}; " +
+                    "it cannot be listed under $under."
+                return@forEachIndexed
+            }
+
+            // A sideboard line stays in the sideboard whatever its type.
+            // Otherwise the card's own type settles Battlefield and Rune,
+            // and everything else is main deck.
+            val zone = if (section == "SIDEBOARD") "SIDEBOARD" else typeZone ?: "MAIN"
+            lines += Line(zone, card.id, card.name, qty, domainsOf(card))
+        }
+
+        if (legend == null) errors += "No legend. Add a \"Legend:\" line."
+        if (champion == null) errors += "No chosen champion. Add a \"Champion:\" line."
 
         // The rule the composite foreign keys enforce in the database. It is
         // checked here too so the person sees a sentence rather than a
